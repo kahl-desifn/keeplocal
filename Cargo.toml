@@ -24,6 +24,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 ureq = { version = "2", default-features = false, features = ["json"] }
 
 [dev-dependencies]
+proptest = "1"
 tempfile = "3"
 
 [profile.release]

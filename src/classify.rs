@@ -42,6 +42,7 @@ pub struct Classified {
 
 impl Classified {
     /// True when a local model produced the fields.
+    #[must_use]
     pub fn used_model(&self) -> bool {
         matches!(self.source, Source::Ollama)
     }
@@ -98,6 +99,7 @@ fn month_number(name: &str) -> Option<u32> {
 }
 
 /// Regex-only classification. Never fails; missing fields stay `None`.
+#[must_use]
 pub fn regex_classify(text: &str) -> Extracted {
     let lower = text.to_ascii_lowercase();
     let kind = if lower.contains("invoice") || text.contains("فاتورة") {
@@ -115,7 +117,7 @@ pub fn regex_classify(text: &str) -> Extracted {
         DocKind::Other
     };
 
-    let vendor = first_capture(&[vendor_re, vendor_ar_re], text);
+    let vendor = first_capture(&[vendor_re, vendor_ar_re], text).and_then(|raw| clean_vendor(&raw));
 
     let warranty_months = warranty_months(text);
 
@@ -128,6 +130,56 @@ pub fn regex_classify(text: &str) -> Extracted {
         total,
         warranty_months,
     }
+}
+
+/// Trim a vendor candidate back to a plausible company name. Reflowed PDF text
+/// glues the whole receipt line together, so cut at the first field keyword and
+/// cap the length.
+pub fn clean_vendor(raw: &str) -> Option<String> {
+    let lower = raw.to_ascii_lowercase();
+    let cutters = [
+        " receipt",
+        " invoice",
+        " order",
+        " date",
+        " item",
+        " total",
+        " warranty",
+        " tax",
+        " thank",
+        " subtotal",
+        " qty",
+        " quantity",
+        " number",
+        "فاتورة",
+        "إيصال",
+        "التاريخ",
+        "الإجمالي",
+        "الاجمالي",
+        "ضمان",
+        "المنتج",
+    ];
+    let mut end = raw.len();
+    for cutter in cutters {
+        if let Some(pos) = lower.find(cutter) {
+            if pos < end {
+                end = pos;
+            }
+        }
+    }
+    let head = raw.get(..end).unwrap_or(raw).trim();
+    let trimmed = head.trim_end_matches([':', ',', ';', '-', '|']).trim();
+    if trimmed.is_empty() || !trimmed.chars().any(char::is_alphabetic) {
+        return None;
+    }
+    Some(
+        trimmed
+            .chars()
+            .take(60)
+            .collect::<String>()
+            .trim()
+            .to_string(),
+    )
 }
 
 /// First non-empty capture group 1 across the candidate patterns.
@@ -262,6 +314,7 @@ pub fn ollama_classify(
 }
 
 /// Classify with the model when one is configured and reachable, else regex.
+#[must_use]
 pub fn classify(text: &str, ollama: Option<(&str, &str)>) -> Classified {
     let fallback = regex_classify(text);
     match ollama {
@@ -336,6 +389,34 @@ mod tests {
         assert_eq!(fields.purchased_on, NaiveDate::from_ymd_opt(2026, 2, 2));
         assert_eq!(fields.total.as_deref(), Some("450.00"));
         assert_eq!(fields.warranty_months, Some(12));
+    }
+
+    #[test]
+    fn reflowed_pdf_line_is_cut_back_to_the_vendor() {
+        let text = "Vendor: Bosch Power Tools Receipt Order 88231-A Date: 2026-01-31 Item: GSB 18V-55 Total: USD 249.00 Warranty: 24 months";
+        let fields = regex_classify(text);
+        assert_eq!(fields.vendor.as_deref(), Some("Bosch Power Tools"));
+    }
+
+    #[test]
+    fn reflowed_arabic_line_is_cut_back_to_the_vendor() {
+        let text = "البائع: متجر النور فاتورة التاريخ: 2026-02-02 الإجمالي: 18450.00";
+        let fields = regex_classify(text);
+        assert_eq!(fields.vendor.as_deref(), Some("متجر النور"));
+    }
+
+    #[test]
+    fn vendor_without_letters_is_rejected() {
+        assert_eq!(clean_vendor("1234 --- 5678"), None);
+        assert_eq!(clean_vendor(""), None);
+        assert_eq!(clean_vendor("Acme, Inc.;"), Some("Acme, Inc.".to_string()));
+    }
+
+    #[test]
+    fn long_vendor_names_are_capped() {
+        let long = "A".repeat(200);
+        let cleaned = clean_vendor(&long).unwrap_or_default();
+        assert_eq!(cleaned.chars().count(), 60);
     }
 
     #[test]

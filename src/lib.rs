@@ -1,3 +1,4 @@
+#![allow(clippy::missing_errors_doc)] // every fallible API returns crate::error::AppError, documented once in error.rs
 //! keeplocal: offline-first document and warranty vault.
 //!
 //! Everything stays on the machine that runs it. Documents are extracted to

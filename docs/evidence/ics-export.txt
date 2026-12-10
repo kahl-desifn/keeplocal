@@ -1,15 +1,13 @@
-wrote 4 event(s) to /tmp/tmp.HIlylzeUor/w.ics
+wrote 4 event(s) to /tmp/tmp.Fid43TshuC/w.ics
 BEGIN:VCALENDAR
 VERSION:2.0
 PRODID:-//keeplocal//warranty vault//EN
 CALSCALE:GREGORIAN
 BEGIN:VEVENT
 UID:keeplocal-4-20280131@keeplocal.local
-DTSTAMP:20261210T122156Z
+DTSTAMP:20261210T134750Z
 DTSTART;VALUE=DATE:20280131
 DTEND;VALUE=DATE:20280201
 SUMMARY:Warranty expires: receipt bosch drill
 DESCRIPTION:receipt bosch drill warranty\, 24 months\, vendor Bosch Power T
- ools Receipt Order 88231-A Date: 2026-01-31 Item: GSB 18V-\, purchased 202
- 6-01-31
-BEGIN:VALARM
+ ools\, purchased 2026-01-31

@@ -1,9 +1,9 @@
 $ keeplocal --db v.db --no-ollama search bosch
+   4  receipt       receipt bosch drill               2028-01-31  Vendor: [Bosch] Power Tools Receipt Order 88231-A Date: 2026-01-31...
    5  receipt       receipt bosch drill               2028-01-31  Vendor: [Bosch] Power Tools
 Receipt
 Order 88231-A
 Date: 2026-01-31...
-   4  receipt       receipt bosch drill               2028-01-31  Vendor: [Bosch] Power Tools Receipt Order 88231-A Date: 2026-01-31...
 2 hit(s)
 
 $ keeplocal --db v.db --no-ollama list
@@ -20,4 +20,4 @@ $ keeplocal --db v.db --no-ollama stats
 documents: 6
 with warranty: 4
 next expiry: 2028-01-31
-database: /tmp/tmp.HIlylzeUor/v.db
+database: /tmp/tmp.Fid43TshuC/v.db

@@ -98,6 +98,7 @@ fn walk_dir(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) -> Result<()> {
 
 /// Human title for a document: the filename without extension, underscores
 /// turned into spaces.
+#[must_use]
 pub fn title_for(path: &Path) -> String {
     let stem = path
         .file_stem()

@@ -26,6 +26,13 @@ pub struct IngestReport {
     pub error: Option<String>,
 }
 
+/// Documents per transaction, and the byte budget that caps how much document
+/// text is held in memory before the chunk is flushed.
+const CHUNK_DOCS: usize = 256;
+const CHUNK_BYTES: usize = 8 * 1024 * 1024;
+
+type Pending = (String, String, Classified, usize);
+
 /// Import every file under `inputs`, one report per file. A file that fails to
 /// extract is reported with its error and does not stop the rest.
 pub fn ingest_paths(
@@ -35,33 +42,87 @@ pub fn ingest_paths(
 ) -> Result<Vec<IngestReport>> {
     let files = collect_files(inputs)?;
     let mut reports = Vec::with_capacity(files.len());
-    for path in files {
-        let title = title_for(&path);
+    let mut documents: Vec<NewDocument> = Vec::new();
+    let mut pending: Vec<Pending> = Vec::new();
+    let mut slots: Vec<Option<IngestReport>> = Vec::new();
+    let mut buffered_bytes = 0usize;
+
+    for path in &files {
+        let title = title_for(path);
         let display = path.display().to_string();
-        match extract_text(&path) {
+        match extract_text(path) {
             Ok(text) => {
                 let classified: Classified = classify(&text, ollama);
-                let new_doc = NewDocument {
+                let text_chars = text.chars().count();
+                buffered_bytes += text.len();
+                documents.push(NewDocument {
                     title: title.clone(),
                     path: display.clone(),
-                    text: text.clone(),
+                    text,
                     classified: classified.clone(),
-                };
-                match store.upsert(&new_doc) {
-                    Ok(id) => reports.push(report_for(
-                        &display,
-                        &title,
-                        id,
-                        &classified,
-                        text.chars().count(),
-                    )),
-                    Err(err) => reports.push(failed(&display, &title, err.to_string())),
-                }
+                });
+                pending.push((display, title, classified, text_chars));
+                slots.push(None);
             }
-            Err(err) => reports.push(failed(&display, &title, err.to_string())),
+            Err(err) => {
+                slots.push(Some(failed(&display, &title, err.to_string())));
+            }
+        }
+        if documents.len() >= CHUNK_DOCS || buffered_bytes >= CHUNK_BYTES {
+            flush(
+                store,
+                &mut documents,
+                &mut pending,
+                &mut slots,
+                &mut reports,
+            )?;
+            buffered_bytes = 0;
         }
     }
+    flush(
+        store,
+        &mut documents,
+        &mut pending,
+        &mut slots,
+        &mut reports,
+    )?;
     Ok(reports)
+}
+
+fn flush(
+    store: &Store,
+    documents: &mut Vec<NewDocument>,
+    pending: &mut Vec<Pending>,
+    slots: &mut Vec<Option<IngestReport>>,
+    reports: &mut Vec<IngestReport>,
+) -> Result<()> {
+    if slots.is_empty() {
+        return Ok(());
+    }
+    let ids = store.upsert_all(documents)?;
+    let mut ids = ids.into_iter();
+    let mut pending = std::mem::take(pending).into_iter();
+    for slot in std::mem::take(slots) {
+        if let Some(done) = slot {
+            reports.push(done);
+        } else {
+            let Some((path, title, classified, text_chars)) = pending.next() else {
+                continue;
+            };
+            match ids.next().flatten() {
+                Some(id) => {
+                    reports.push(report_for(&path, &title, id, &classified, text_chars));
+                }
+                None => reports.push(failed(
+                    &path,
+                    &title,
+                    "row could not be written".to_string(),
+                )),
+            }
+        }
+    }
+    documents.clear();
+    Ok(())
 }
 
 fn report_for(
@@ -115,6 +176,7 @@ fn failed(path: &str, title: &str, error: String) -> IngestReport {
 }
 
 /// True when every file imported cleanly.
+#[must_use]
 pub fn all_ok(reports: &[IngestReport]) -> bool {
     reports.iter().all(|r| r.error.is_none())
 }

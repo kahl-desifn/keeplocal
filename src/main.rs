@@ -139,8 +139,7 @@ async fn main() -> anyhow::Result<()> {
                 for doc in &documents {
                     let expires = doc
                         .warranty_expires()
-                        .map(|d| d.to_string())
-                        .unwrap_or_else(|| "-".to_string());
+                        .map_or_else(|| "-".to_string(), |d| d.to_string());
                     println!(
                         "{:>4}  {:<12}  {:<32}  {}",
                         doc.id,
@@ -161,8 +160,7 @@ async fn main() -> anyhow::Result<()> {
                     let expires = hit
                         .document
                         .warranty_expires()
-                        .map(|d| d.to_string())
-                        .unwrap_or_else(|| "-".to_string());
+                        .map_or_else(|| "-".to_string(), |d| d.to_string());
                     println!(
                         "{:>4}  {:<12}  {:<32}  {}  {}",
                         hit.document.id,
@@ -194,7 +192,10 @@ async fn main() -> anyhow::Result<()> {
             let upcoming = store.warranties_until(None)?;
             println!("documents: {count}");
             println!("with warranty: {}", upcoming.len());
-            if let Some(next) = upcoming.first().and_then(|d| d.warranty_expires()) {
+            if let Some(next) = upcoming
+                .first()
+                .and_then(keeplocal::Document::warranty_expires)
+            {
                 println!("next expiry: {next}");
             }
             println!("database: {}", Path::new(&cli.db).display());

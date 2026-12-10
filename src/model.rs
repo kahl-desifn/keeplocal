@@ -57,6 +57,7 @@ pub struct Warranty {
 
 impl Warranty {
     /// Build a warranty that starts on `purchased` and lasts `months` months.
+    #[must_use]
     pub fn from_purchase(purchased: NaiveDate, months: u32) -> Self {
         Self {
             months,
@@ -65,12 +66,14 @@ impl Warranty {
     }
 
     /// Days left until the warranty expires relative to `today`.
+    #[must_use]
     pub fn days_left(&self, today: NaiveDate) -> i64 {
         (self.expires_on - today).num_days()
     }
 }
 
 /// Add `months` calendar months to a date, clamping to the end of the month.
+#[must_use]
 pub fn add_months(date: NaiveDate, months: u32) -> NaiveDate {
     let mut year = date.year();
     let mut month0 = date.month0() + months;
@@ -110,6 +113,7 @@ pub struct Document {
 
 impl Document {
     /// Warranty expiry as an ISO date string, when one is known.
+    #[must_use]
     pub fn warranty_expires(&self) -> Option<NaiveDate> {
         self.warranty.as_ref().map(|w| w.expires_on)
     }

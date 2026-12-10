@@ -23,14 +23,49 @@ Every claim below comes from a command that ran in this repository. Raw output i
 | HTTP API and UI | Real server on 127.0.0.1, `curl` against `/`, `/api/docs`, `/api/search`, `/api/warranties.ics`, `/healthz` | All respond as asserted in `scripts/e2e.sh` |
 | Failure paths | Missing path, malformed PDF, empty query, punctuation in the query | Non-zero exit or empty result, never a panic |
 | Acceptance script | `./scripts/e2e.sh` against the release binary | 26 checks, 0 failures (`docs/evidence/e2e.txt`) |
+| Vendor extraction after the HARDEN fix | Same real PDF, re-imported | `Bosch Power Tools` instead of the whole reflowed line (`docs/evidence/import.txt`) |
+| Property tests | `proptest` over calendar folding, escaping round trip, FTS query building | 4 properties, hundreds of generated cases each (`cargo test --test properties`) |
+| Performance and memory | 2,000 / 10,000 / 20x2 MB imports, best of 3, fresh DB per run | 0.097 s / 0.349 s / 0.379 s, peak RSS 11.9 / 16.7 / 27.9 MiB (`docs/bench.txt`) |
 
-## Known gaps (tracked for HARDEN)
+## Fixed during HARDEN
 
-- **Vendor over-capture on reflowed PDF text.** `pdftotext` joins lines, so a PDF receipt yields
-  `Bosch Power Tools Receipt Order 88231-A Date: 2026-01-31 Item: GSB 18V-` as the vendor instead
-  of `Bosch Power Tools`. Real defect, reproduced in `docs/evidence/import.txt`; the fix (stop at
-  the first keyword/date boundary, cap length) is the first HARDEN item.
-- **Ollama path is not exercised end to end here** because no Ollama server is installed in this
-  environment. The request/parse/fallback logic is covered by tests against an unreachable
-  endpoint; a live model run is planned for HARDEN and will be recorded here.
-- **No OCR.** Image-only receipts are indexed by filename; documented in the README roadmap.
+- **Vendor over-capture on reflowed PDF text.** `pdftotext` joins lines, so a PDF receipt used to
+  yield `Bosch Power Tools Receipt Order 88231-A Date: 2026-01-31 Item: GSB 18V-` as the vendor.
+  `clean_vendor` now cuts at the first field keyword (English and Arabic), strips trailing
+  punctuation, rejects candidates without letters and caps length at 60 characters. Covered by
+  four new unit tests including the exact reflowed line, and re-verified on the real PDF
+  (`docs/evidence/import.txt`).
+- **Import throughput and memory.** Baseline was one autocommit transaction per document. The first
+  attempt batched the whole import and peaked at 376 MiB on 2 MB documents; the shipped version
+  flushes every 256 documents or 8 MB of text, which is 2.4x faster on 10,000 files with memory
+  back near the streaming baseline. Full before/after numbers in `docs/bench.txt`.
+
+## Optimization loop log
+
+| Iteration | Change | Result | Kept |
+| --- | --- | --- | --- |
+| 1 | `RETURNING id` instead of a second SELECT, `prepare_cached` | 2,000 docs: 0.215 s -> 0.212 s (within noise) | Yes (strictly less work, no downside) |
+| 2 | One transaction for the whole import | 10,000 docs: 0.854 s -> 0.778 s, but 2 MB documents peaked at 376 MiB | No, replaced |
+| 3 | Chunked transactions (256 docs / 8 MB) with cached statements | 10,000 docs: 0.849 s -> 0.349 s, RSS 16.1 -> 16.7 MiB; 2 MB docs 0.368 s -> 0.379 s, RSS 20.8 -> 27.9 MiB | Yes |
+| 4 | Removed one full text clone per document | Included in iteration 3's memory numbers | Yes |
+
+Stopped after 4 iterations: the last measured change was within noise on the large-document set and
+no profile showed a remaining hot spot worth the risk (extraction and FTS indexing dominate).
+
+## Lint status
+
+`cargo clippy --all-targets --all-features -- -D warnings` is clean. Under `-W clippy::pedantic`
+about ten warnings remain (line count, `usize as i64` casts, `format!` appends in the ICS builder,
+a name-similarity hint). They are advisory, listed here rather than silenced globally; the only
+crate-level allow is `clippy::missing_errors_doc`, justified in `src/lib.rs` because every fallible
+API returns the single `AppError` type documented in `error.rs`.
+
+## Known gaps (not verified here)
+
+- **Ollama path is not exercised end to end** because no Ollama server is installed in this
+  environment. Request building, JSON parsing and the fallback decision are covered by tests that
+  point at an unreachable endpoint; a live model run remains UNVERIFIED and is not claimed in the
+  README.
+- **No OCR.** Image-only receipts are indexed by filename; documented in the README limitations.
+- **Windows and macOS builds are unverified locally.** `release.yml` builds them on GitHub runners;
+  only the Linux x86_64 build was executed here.

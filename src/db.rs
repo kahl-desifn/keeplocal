@@ -113,27 +113,11 @@ impl Store {
     pub fn upsert(&self, doc: &NewDocument) -> Result<i64> {
         let fields = &doc.classified.fields;
         let kind = fields.kind.unwrap_or(DocKind::Other);
-        let expires = match (fields.purchased_on, fields.warranty_months) {
-            (Some(purchased), Some(months)) if months > 0 => {
-                Some(Warranty::from_purchase(purchased, months).expires_on)
-            }
-            _ => None,
-        };
+        let expires = warranty_expiry(fields.purchased_on, fields.warranty_months);
         let created_at = Utc::now().to_rfc3339();
         let conn = self.lock()?;
-        conn.execute(
-            "INSERT INTO docs (title, kind, path, vendor, total, purchased_on, warranty_months,
-                               warranty_expires, text, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-             ON CONFLICT(path) DO UPDATE SET
-                title = excluded.title,
-                kind = excluded.kind,
-                vendor = excluded.vendor,
-                total = excluded.total,
-                purchased_on = excluded.purchased_on,
-                warranty_months = excluded.warranty_months,
-                warranty_expires = excluded.warranty_expires,
-                text = excluded.text",
+        let mut stmt = conn.prepare_cached(INSERT_SQL)?;
+        let id: i64 = stmt.query_row(
             params![
                 doc.title,
                 kind.to_string(),
@@ -146,21 +130,51 @@ impl Store {
                 doc.text,
                 created_at,
             ],
-        )?;
-        let id: i64 = conn.query_row(
-            "SELECT id FROM docs WHERE path = ?1",
-            params![doc.path],
             |row| row.get(0),
         )?;
         Ok(id)
+    }
+
+    /// Insert many documents in one transaction. Returns one id per document;
+    /// `None` marks a row that failed to write, so callers can report per file.
+    pub fn upsert_all(&self, docs: &[NewDocument]) -> Result<Vec<Option<i64>>> {
+        let mut conn = self.lock()?;
+        let tx = conn.transaction()?;
+        let mut ids = Vec::with_capacity(docs.len());
+        {
+            let mut stmt = tx.prepare_cached(INSERT_SQL)?;
+            for doc in docs {
+                let fields = &doc.classified.fields;
+                let kind = fields.kind.unwrap_or(DocKind::Other);
+                let expires = warranty_expiry(fields.purchased_on, fields.warranty_months);
+                let created_at = Utc::now().to_rfc3339();
+                let result: rusqlite::Result<i64> = stmt.query_row(
+                    params![
+                        doc.title,
+                        kind.to_string(),
+                        doc.path,
+                        fields.vendor,
+                        fields.total,
+                        fields.purchased_on.map(|d| d.to_string()),
+                        fields.warranty_months,
+                        expires.map(|d| d.to_string()),
+                        doc.text,
+                        created_at,
+                    ],
+                    |row| row.get(0),
+                );
+                ids.push(result.ok());
+            }
+        }
+        tx.commit()?;
+        Ok(ids)
     }
 
     /// Every document, newest first.
     pub fn list(&self, limit: usize) -> Result<Vec<Document>> {
         let conn = self.lock()?;
         let mut stmt = conn.prepare(&format!(
-            "SELECT {} FROM docs ORDER BY id DESC LIMIT ?1",
-            COLUMNS
+            "SELECT {COLUMNS} FROM docs ORDER BY id DESC LIMIT ?1"
         ))?;
         let rows = stmt.query_map(params![limit as i64], row_to_document)?;
         collect(rows)
@@ -170,9 +184,8 @@ impl Store {
     pub fn warranties_until(&self, until: Option<NaiveDate>) -> Result<Vec<Document>> {
         let conn = self.lock()?;
         let mut stmt = conn.prepare(&format!(
-            "SELECT {} FROM docs WHERE warranty_expires IS NOT NULL AND (?1 IS NULL OR warranty_expires <= ?1)
-             ORDER BY warranty_expires ASC",
-            COLUMNS
+            "SELECT {COLUMNS} FROM docs WHERE warranty_expires IS NOT NULL AND (?1 IS NULL OR warranty_expires <= ?1)
+             ORDER BY warranty_expires ASC"
         ))?;
         let rows = stmt.query_map(params![until.map(|d| d.to_string())], row_to_document)?;
         collect(rows)
@@ -186,12 +199,11 @@ impl Store {
         }
         let conn = self.lock()?;
         let mut stmt = conn.prepare(&format!(
-            "SELECT {}, bm25(docs_fts) AS rank, snippet(docs_fts, 1, '[', ']', '...', 12) AS snip
+            "SELECT {COLUMNS_PREFIXED}, bm25(docs_fts) AS rank, snippet(docs_fts, 1, '[', ']', '...', 12) AS snip
              FROM docs_fts JOIN docs ON docs.id = docs_fts.rowid
              WHERE docs_fts MATCH ?1
              ORDER BY rank
-             LIMIT ?2",
-            COLUMNS_PREFIXED
+             LIMIT ?2"
         ))?;
         let rows = stmt.query_map(params![match_expr, limit as i64], |row| {
             let document = row_to_document(row)?;
@@ -217,11 +229,34 @@ impl Store {
         let conn = self.lock()?;
         Ok(conn
             .query_row(
-                &format!("SELECT {} FROM docs WHERE id = ?1", COLUMNS),
+                &format!("SELECT {COLUMNS} FROM docs WHERE id = ?1"),
                 params![id],
                 row_to_document,
             )
             .optional()?)
+    }
+}
+
+const INSERT_SQL: &str = "INSERT INTO docs (title, kind, path, vendor, total, purchased_on,
+        warranty_months, warranty_expires, text, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+     ON CONFLICT(path) DO UPDATE SET
+        title = excluded.title,
+        kind = excluded.kind,
+        vendor = excluded.vendor,
+        total = excluded.total,
+        purchased_on = excluded.purchased_on,
+        warranty_months = excluded.warranty_months,
+        warranty_expires = excluded.warranty_expires,
+        text = excluded.text
+     RETURNING id";
+
+fn warranty_expiry(purchased: Option<NaiveDate>, months: Option<u32>) -> Option<NaiveDate> {
+    match (purchased, months) {
+        (Some(purchased), Some(months)) if months > 0 => {
+            Some(Warranty::from_purchase(purchased, months).expires_on)
+        }
+        _ => None,
     }
 }
 
@@ -267,6 +302,7 @@ fn row_to_document(row: &Row<'_>) -> rusqlite::Result<Document> {
 
 /// Turn user input into a safe FTS5 MATCH expression: every token is quoted so
 /// punctuation, quotes and FTS operators cannot break the query.
+#[must_use]
 pub fn fts_query(input: &str) -> String {
     input
         .split_whitespace()

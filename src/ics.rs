@@ -5,6 +5,7 @@ use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use crate::model::Document;
 
 /// Build a VCALENDAR with one all-day VEVENT per document that has a warranty.
+#[must_use]
 pub fn calendar(docs: &[Document], now: DateTime<Utc>) -> String {
     let stamp = now.format("%Y%m%dT%H%M%SZ").to_string();
     let mut out = String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//keeplocal//warranty vault//EN\r\nCALSCALE:GREGORIAN\r\n");
@@ -49,6 +50,7 @@ fn ymd(date: NaiveDate) -> String {
 }
 
 /// Escape the characters RFC 5545 reserves in TEXT values.
+#[must_use]
 pub fn escape_text(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for ch in input.chars() {
@@ -64,6 +66,7 @@ pub fn escape_text(input: &str) -> String {
 }
 
 /// Fold a content line at 75 octets, never splitting a UTF-8 character.
+#[must_use]
 pub fn fold(line: &str) -> String {
     let mut out = String::new();
     let mut width = 0usize;
