@@ -3,7 +3,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 
 /// What kind of document was filed.
@@ -73,7 +73,7 @@ impl Warranty {
 /// Add `months` calendar months to a date, clamping to the end of the month.
 pub fn add_months(date: NaiveDate, months: u32) -> NaiveDate {
     let mut year = date.year();
-    let mut month0 = date.month0() as u32 + months;
+    let mut month0 = date.month0() + months;
     year += (month0 / 12) as i32;
     month0 %= 12;
     let month = month0 + 1;
