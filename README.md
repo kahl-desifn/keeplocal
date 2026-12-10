@@ -149,6 +149,7 @@ Nothing here is claimed on the strength of unit tests alone:
 - PDF extraction depends on `pdftotext` being installed; without it PDFs are filed by filename.
 - `chrono` is unmaintained upstream (RUSTSEC-2026-0543); no drop-in replacement is available today.
 - Imports of very large single documents are ~14% slower than the pre-batching baseline.
+- **No prebuilt macOS binaries yet.** macOS jobs on this repository are cancelled about 15 minutes after they queue (observed twice on 2026-12-10), so releases ship Linux and Windows builds only. On macOS, build from source: `cargo install --path .`.
 
 ## Roadmap
 
