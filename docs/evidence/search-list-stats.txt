@@ -1,6 +1,6 @@
 $ keeplocal --db v.db --no-ollama search bosch
-   4  receipt       receipt bosch drill               2028-01-31  Vendor: [Bosch] Power Tools Receipt Order 88231-A Date: 2026-01-31...
-   5  receipt       receipt bosch drill               2028-01-31  Vendor: [Bosch] Power Tools
+   5  receipt       receipt bosch drill               2028-01-31  Vendor: [Bosch] Power Tools Receipt Order 88231-A Date: 2026-01-31...
+   6  receipt       receipt bosch drill               2028-01-31  Vendor: [Bosch] Power Tools
 Receipt
 Order 88231-A
 Date: 2026-01-31...
@@ -8,16 +8,17 @@ Date: 2026-01-31...
 
 $ keeplocal --db v.db --no-ollama list
   id  kind          title                             warranty ends
-   6  invoice       warranty arabic                   2029-02-02
+   7  warranty      warranty card arabic              2028-06-15
+   6  receipt       receipt bosch drill               2028-01-31
    5  receipt       receipt bosch drill               2028-01-31
-   4  receipt       receipt bosch drill               2028-01-31
-   3  other         notes                             -
-   2  warranty      manual bekant                     -
-   1  invoice       invoice ikea desk                 2036-03-14
-6 document(s)
+   4  other         notes                             -
+   3  manual        manual bekant                     -
+   2  invoice       invoice ikea desk                 2036-03-14
+   1  invoice       invoice arabic ac                 2029-02-02
+7 document(s)
 
 $ keeplocal --db v.db --no-ollama stats
-documents: 6
-with warranty: 4
+documents: 7
+with warranty: 5
 next expiry: 2028-01-31
-database: /tmp/tmp.Fid43TshuC/v.db
+database: /tmp/tmp.QDDoPzhxhf/v.db

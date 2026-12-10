@@ -44,10 +44,20 @@ fn imports_real_fixtures_with_expected_fields() {
     assert_eq!(ikea.total.as_deref(), Some("12,450.00"));
     assert_eq!(ikea.warranty_expires.as_deref(), Some("2036-03-14"));
 
-    let arabic = find(&reports, "warranty-arabic.txt");
+    let arabic = find(&reports, "invoice-arabic-ac.txt");
     assert_eq!(arabic.vendor.as_deref(), Some("متجر النور"));
     assert_eq!(arabic.total.as_deref(), Some("18450.00"));
     assert_eq!(arabic.warranty_expires.as_deref(), Some("2029-02-02"));
+
+    let arabic_warranty = find(&reports, "warranty-card-arabic.txt");
+    assert_eq!(arabic_warranty.kind, "warranty");
+    assert_eq!(
+        arabic_warranty.warranty_expires.as_deref(),
+        Some("2028-06-15")
+    );
+
+    let manual = find(&reports, "manual-bekant.md");
+    assert_eq!(manual.kind, "manual");
 
     let notes = find(&reports, "notes.txt");
     assert_eq!(notes.kind, "other");
@@ -87,7 +97,7 @@ fn search_and_warranty_export_work_on_imported_data() {
     assert_eq!(arabic_hits.len(), 1);
 
     let warranties = store.warranties_until(None).expect("warranties");
-    let expected_warranties = if pdftotext_available() { 4 } else { 3 };
+    let expected_warranties = if pdftotext_available() { 5 } else { 4 };
     assert_eq!(warranties.len(), expected_warranties);
 
     let body = ics::calendar(&warranties, chrono::Utc::now());

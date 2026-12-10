@@ -1,11 +1,11 @@
-wrote 4 event(s) to /tmp/tmp.Fid43TshuC/w.ics
+wrote 5 event(s) to /tmp/tmp.QDDoPzhxhf/w.ics
 BEGIN:VCALENDAR
 VERSION:2.0
 PRODID:-//keeplocal//warranty vault//EN
 CALSCALE:GREGORIAN
 BEGIN:VEVENT
-UID:keeplocal-4-20280131@keeplocal.local
-DTSTAMP:20261210T134750Z
+UID:keeplocal-5-20280131@keeplocal.local
+DTSTAMP:20261210T193912Z
 DTSTART;VALUE=DATE:20280131
 DTEND;VALUE=DATE:20280201
 SUMMARY:Warranty expires: receipt bosch drill

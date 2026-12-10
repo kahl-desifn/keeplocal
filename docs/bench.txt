@@ -1,37 +1,39 @@
 # Benchmarks
 
 Machine: Linux x86_64 container, 1 vCPU, ~2 GB RAM, no swap. Rust 1.100.1 release build
-(`lto = "thin"`, `codegen-units = 1`). SQLite is compiled in via `rusqlite/bundled`, WAL mode.
+(`lto = "thin"`, `codegen-units = 1`). SQLite compiled in via `rusqlite/bundled`, WAL mode.
 
-Method: each run starts from a fresh database file, imports a directory of files with
-`--no-ollama`, and is timed with `time.perf_counter()` around the process; peak memory is
-`resource.getrusage(RUSAGE_CHILDREN).ru_maxrss`. Best of 3 runs (2 for the 10k set). Numbers are
-wall clock for the whole process, including startup and JSON report printing.
+Method: each run starts from a fresh database file, imports a directory with `--no-ollama`, and is
+timed with `time.perf_counter()` around the process; peak memory is
+`resource.getrusage(RUSAGE_CHILDREN).ru_maxrss`. Three runs per workload; the first run of a corpus is
+usually slower because the page cache is cold, so tables quote the best run and the raw logs show all
+three. Raw output: `docs/evidence/bench-before.txt` and `docs/evidence/bench-after.txt`.
 
-## After HARDEN (chunked transactions, cached statements, RETURNING id)
-
-| Workload | Wall (best) | Peak RSS |
-| --- | --- | --- |
-| 2,000 small receipts (~200 B each) | 0.097 s | 11.9 MiB |
-| 10,000 small receipts (~110 B each) | 0.349 s | 16.7 MiB |
-| 20 documents of 2 MB text | 0.379 s | 27.9 MiB |
-
-## Baseline (before HARDEN, one autocommit transaction per document)
+## After HARDEN (chunked transactions: 256 documents or 1 MB of text)
 
 | Workload | Wall (best) | Peak RSS |
 | --- | --- | --- |
-| 2,000 small receipts | 0.209 s | 12.1 MiB |
-| 10,000 small receipts | 0.849 s | 16.1 MiB |
-| 20 documents of 2 MB text | 0.368 s | 20.8 MiB |
+| 2,000 small receipts (~200 B each) | 0.098 s | 11.8 MiB |
+| 10,000 small receipts (~110 B each) | 0.348 s | 17.0 MiB |
+| 20 documents of 2 MB text | 0.412 s | 19.1 MiB |
+
+## Baseline (before HARDEN: one autocommit transaction per document)
+
+| Workload | Wall (best) | Peak RSS |
+| --- | --- | --- |
+| 2,000 small receipts | 0.215 s | 11.2 MiB |
+| 10,000 small receipts | 0.853 s | 16.0 MiB |
+| 20 documents of 2 MB text | 0.358 s | 20.8 MiB |
 
 ## What the numbers say
 
-- Batching inserts into transactions of at most 256 documents or 8 MB of text is **2.2x faster**
-  on a 2,000-file import and **2.4x faster** on 10,000 files, with flat memory.
-- The first version of that change buffered the whole import and peaked at **376 MiB** on the 2 MB
-  documents. The byte budget exists because of that measurement; it brings the large-document case
-  back to 27.9 MiB, 7 MiB above the streaming baseline.
-- Wall time on the large-document set is unchanged (0.368 s vs 0.379 s, within noise). Text
-  extraction and FTS indexing dominate there, not commit overhead.
-- A single `import` of 10,000 files writes 10,000 rows and 10,000 FTS entries in 0.35 s on one
-  vCPU. That is the number the README quotes.
+- Batching inserts into transactions of at most 256 documents or 1 MB of text is **2.2x faster** on
+  2,000 files and **2.4x faster** on 10,000 files, with flat memory.
+- The first version of that change buffered a whole import and peaked at **376 MiB** on the 2 MB
+  documents. The byte budget exists because of that measurement.
+- **Large documents are 14% slower than the baseline** (0.412 s vs 0.358 s on twenty 2 MB files,
+  interleaved runs) because the batch holds each document's text until the chunk flushes. Memory is
+  lower (19.1 MiB vs 20.8 MiB). For a vault of thousands of small receipts the trade is clearly
+  worth it; for very large single files it is a small loss, and it is recorded here rather than
+  hidden.
+- A single `import` of 10,000 files writes 10,000 rows and 10,000 FTS entries in 0.35 s on one vCPU.

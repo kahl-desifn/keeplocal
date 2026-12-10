@@ -1,7 +1,8 @@
 == import fixtures
 PASS  import exits 1 when one fixture is broken
-PASS  seven reports, one per fixture file
+PASS  eight reports, one per fixture file
 PASS  Bosch warranty expiry computed as 2028-01-31
+PASS  Arabic warranty certificate classified as warranty
 PASS  IKEA invoice classified
 PASS  Arabic vendor extracted
 PASS  regex fallback recorded when Ollama is off
@@ -15,22 +16,22 @@ PASS  Arabic search finds the AC warranty
 PASS  unknown term returns zero hits
 == list and stats
 PASS  list prints documents
-PASS  stats counts the six imported documents
+PASS  stats counts the seven imported documents
 == ics export
 PASS  ics has VCALENDAR
 PASS  ics has the Bosch expiry
 PASS  ics has the Arabic receipt expiry
 PASS  ics uses CRLF line endings
 PASS  ics lines fold at 75 octets
-PASS  four warranty events
+PASS  five warranty events
 == ics parsed by a real library
-parsed events: 4 ['2028-01-31', '2028-01-31', '2029-02-02', '2036-03-14']
+parsed events: 5 ['2028-01-31', '2028-01-31', '2028-06-15', '2029-02-02', '2036-03-14']
 PASS  icalendar parses the export
 == http api
 PASS  healthz answers ok
 PASS  embedded UI is served
-PASS  api/docs returns six documents
+PASS  api/docs returns seven documents
 PASS  api/search finds both Bosch files
 PASS  api serves the calendar
 
-passed: 26  failed: 0
+passed: 27  failed: 0

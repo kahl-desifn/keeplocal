@@ -1,0 +1,15 @@
+# 2000 small documents
+# binary: /tmp/keeplocal-before
+run 1: wall=0.227s exit=0 peak_rss=11.2MiB reports=2000
+run 2: wall=0.215s exit=0 peak_rss=11.2MiB reports=2000
+run 3: wall=0.228s exit=0 peak_rss=11.4MiB reports=2000
+# 10000 small documents
+# binary: /tmp/keeplocal-before
+run 1: wall=0.862s exit=0 peak_rss=16.0MiB reports=10000
+run 2: wall=0.853s exit=0 peak_rss=16.0MiB reports=10000
+run 3: wall=0.861s exit=0 peak_rss=17.5MiB reports=10000
+# 20 documents of 2MB
+# binary: /tmp/keeplocal-before
+run 1: wall=0.363s exit=0 peak_rss=20.8MiB reports=20
+run 2: wall=0.376s exit=0 peak_rss=20.8MiB reports=20
+run 3: wall=0.376s exit=0 peak_rss=20.8MiB reports=20

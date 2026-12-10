@@ -29,7 +29,7 @@ pub struct IngestReport {
 /// Documents per transaction, and the byte budget that caps how much document
 /// text is held in memory before the chunk is flushed.
 const CHUNK_DOCS: usize = 256;
-const CHUNK_BYTES: usize = 8 * 1024 * 1024;
+const CHUNK_BYTES: usize = 1024 * 1024;
 
 type Pending = (String, String, Classified, usize);
 

@@ -101,21 +101,7 @@ fn month_number(name: &str) -> Option<u32> {
 /// Regex-only classification. Never fails; missing fields stay `None`.
 #[must_use]
 pub fn regex_classify(text: &str) -> Extracted {
-    let lower = text.to_ascii_lowercase();
-    let kind = if lower.contains("invoice") || text.contains("فاتورة") {
-        DocKind::Invoice
-    } else if lower.contains("receipt") || lower.contains("paid") {
-        DocKind::Receipt
-    } else if lower.contains("warranty") || lower.contains("guarantee") || text.contains("ضمان")
-    {
-        DocKind::Warranty
-    } else if lower.contains("manual") || lower.contains("user guide") {
-        DocKind::Manual
-    } else if lower.contains("contract") || lower.contains("agreement") {
-        DocKind::Contract
-    } else {
-        DocKind::Other
-    };
+    let kind = classify_kind(text);
 
     let vendor = first_capture(&[vendor_re, vendor_ar_re], text).and_then(|raw| clean_vendor(&raw));
 
@@ -130,6 +116,94 @@ pub fn regex_classify(text: &str) -> Extracted {
         total,
         warranty_months,
     }
+}
+
+/// Keyword weights per document kind. English and Arabic wording both count, and
+/// the strongest signal wins instead of the first one in an if-chain: a manual
+/// that mentions a warranty stays a manual, a receipt with a warranty line stays
+/// a receipt.
+fn kind_keywords(kind: DocKind) -> &'static [(u32, &'static str)] {
+    match kind {
+        DocKind::Invoice => &[
+            (3, "invoice"),
+            (3, "فاتورة"),
+            (2, "amount due"),
+            (2, "bill to"),
+            (2, "invoice number"),
+        ],
+        DocKind::Receipt => &[
+            (3, "receipt"),
+            (3, "إيصال"),
+            (2, "thank you for your purchase"),
+            (2, "thank you for shopping"),
+            (1, "paid"),
+        ],
+        DocKind::Warranty => &[
+            (3, "warranty certificate"),
+            (3, "warranty card"),
+            (3, "شهادة ضمان"),
+            (2, "warranty"),
+            (2, "guarantee"),
+            (2, "ضمان"),
+        ],
+        DocKind::Manual => &[
+            (3, "manual"),
+            (3, "user guide"),
+            (3, "دليل"),
+            (2, "assembly"),
+            (2, "instructions"),
+        ],
+        DocKind::Contract => &[
+            (3, "contract"),
+            (3, "agreement"),
+            (3, "عقد"),
+            (2, "terms and conditions"),
+        ],
+        DocKind::Other => &[],
+    }
+}
+
+/// Order used to break ties: the more specific document type wins.
+fn tie_rank(kind: DocKind) -> u8 {
+    match kind {
+        DocKind::Invoice => 5,
+        DocKind::Receipt => 4,
+        DocKind::Warranty => 3,
+        DocKind::Manual => 2,
+        DocKind::Contract => 1,
+        DocKind::Other => 0,
+    }
+}
+
+fn classify_kind(text: &str) -> DocKind {
+    let lower = text.to_ascii_lowercase();
+    let mut best: Option<(DocKind, u32)> = None;
+    for kind in [
+        DocKind::Invoice,
+        DocKind::Receipt,
+        DocKind::Warranty,
+        DocKind::Manual,
+        DocKind::Contract,
+    ] {
+        let score: u32 = kind_keywords(kind)
+            .iter()
+            .map(|(weight, needle)| if lower.contains(needle) { *weight } else { 0 })
+            .sum();
+        if score == 0 {
+            continue;
+        }
+        let better = match best {
+            None => true,
+            Some((current, current_score)) => {
+                score > current_score
+                    || (score == current_score && tie_rank(kind) > tie_rank(current))
+            }
+        };
+        if better {
+            best = Some((kind, score));
+        }
+    }
+    best.map(|(kind, _)| kind).unwrap_or(DocKind::Other)
 }
 
 /// Trim a vendor candidate back to a plausible company name. Reflowed PDF text
@@ -389,6 +463,24 @@ mod tests {
         assert_eq!(fields.purchased_on, NaiveDate::from_ymd_opt(2026, 2, 2));
         assert_eq!(fields.total.as_deref(), Some("450.00"));
         assert_eq!(fields.warranty_months, Some(12));
+    }
+
+    #[test]
+    fn a_manual_that_mentions_a_warranty_stays_a_manual() {
+        let text = "# BEKANT desk assembly manual\n\n1. Attach the legs.\n\nWarranty 10 years on the frame.";
+        assert_eq!(regex_classify(text).kind, Some(DocKind::Manual));
+    }
+
+    #[test]
+    fn arabic_invoice_stays_an_invoice_despite_a_warranty_line() {
+        let text = "متجر النور\nفاتورة\nالتاريخ: 2026-02-02\nالإجمالي: 18450.00\nضمان 36 شهر";
+        assert_eq!(regex_classify(text).kind, Some(DocKind::Invoice));
+    }
+
+    #[test]
+    fn arabic_warranty_certificate_is_a_warranty() {
+        let text = "شهادة ضمان\nالمنتج: غسالة\nالضمان 24 شهر من تاريخ الشراء";
+        assert_eq!(regex_classify(text).kind, Some(DocKind::Warranty));
     }
 
     #[test]

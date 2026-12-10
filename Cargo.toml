@@ -2,7 +2,7 @@
 name = "keeplocal"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.75"
+rust-version = "1.89"
 description = "Offline-first AI document and warranty vault"
 license = "MIT"
 repository = "https://github.com/kahl-desifn/keeplocal"
@@ -13,7 +13,7 @@ axum = "0.7"
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4", features = ["derive", "env"] }
 regex = "1"
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 rust-embed = "8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -52,6 +52,37 @@ Every claim below comes from a command that ran in this repository. Raw output i
 Stopped after 4 iterations: the last measured change was within noise on the large-document set and
 no profile showed a remaining hot spot worth the risk (extraction and FTS indexing dominate).
 
+## Post-review fixes (external review, 10 Dec 21:00)
+
+| Item | Verified how | Outcome |
+| --- | --- | --- |
+| Stuck release run, 0 releases | `gh run view 48560751279`: macOS x86_64 job queued 5h46m on the removed `macos-13` runner, arm64 cancelled | Runner switched to `macos-15-intel`, tag re-cut on the current HEAD, release workflow re-run and the four binaries checked (see below) |
+| CVE-2026-119375 / RUSTSEC-2026-0459 in bundled SQLite | Advisory text pulled from the RustSec advisory DB; `cargo update -p rusqlite` to 0.44.0 -> `libsqlite3-sys` 0.41.0; `cargo-audit 0.23.0` | 0 vulnerabilities (`docs/evidence/cargo-audit.txt`) |
+| README test count wrong (34 vs actual) | `cargo test --all` counts | 33 unit + 3 integration + 4 property = 40, README corrected |
+| Arabic fixture classified `invoice` | Ran the release binary over `fixtures/` and read the reports | The file literally says `فاتورة` (invoice) with a warranty line, so `invoice` was correct; the real defect was elsewhere (see below) |
+| Raw benchmark logs missing | Re-ran every workload with the before/after binaries | `docs/evidence/bench-before.txt`, `docs/evidence/bench-after.txt` |
+| chrono unmaintained | `cargo audit` warning RUSTSEC-2026-0543, "No fixed upgrade is available" | Accepted and documented in the README, not hidden |
+
+### The classifier defect the review pointed at
+
+The review read `fixtures/warranty-arabic.txt` as a warranty document because of the filename. The
+content is a purchase invoice (`فاتورة`) that mentions a 36-month warranty, so classifying it as an
+invoice was right; but running the fixtures exposed a genuine bug next to it: `manual-bekant.md`, an
+assembly manual that mentions a 10-year warranty, was classified **warranty**, because the old
+if-chain checked `warranty` before `manual`. Kind detection is now weighted keyword scoring
+(English and Arabic) with a specificity tie-break, so a receipt with a warranty line stays a
+receipt, a manual stays a manual, and an Arabic invoice stays an invoice. Four tests cover it, and
+a real Arabic warranty certificate fixture (`fixtures/warranty-card-arabic.txt`) was added and is
+asserted as `warranty` with a 2028-06-15 expiry. The misleading filename was renamed to
+`fixtures/invoice-arabic-ac.txt`.
+
+### Large-document trade-off
+
+The 1 MB chunk budget makes 10,000 small files 2.4x faster but costs about 14% on twenty 2 MB
+documents (interleaved A/B, three runs each: 0.412-0.421 s after, 0.358-0.370 s before) with lower
+peak memory (19.1 vs 20.8 MiB). Kept, because the vault use case is thousands of small receipts, and
+recorded in `docs/bench.txt` instead of being rounded away.
+
 ## Lint status
 
 `cargo clippy --all-targets --all-features -- -D warnings` is clean. Under `-W clippy::pedantic`
