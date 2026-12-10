@@ -1,0 +1,17 @@
+# keeplocal v0.1.0 release verification (2026-12-10T20:18:23Z)
+
+## release
+url: https://github.com/kahl-desifn/keeplocal/releases/tag/v0.1.0
+workflow run: 48636686430 (linux-musl, windows-msvc, publish: all success)
+
+## linux artifact downloaded and executed on this host
+asset: keeplocal-x86_64-unknown-linux-musl.tar.gz (3272744 bytes)
+$ file ./keeplocal
+/tmp/rel2/keeplocal: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), static-pie linked, BuildID[sha1]=1483af2f6a61dd1d161a8ba9f47718247127a95f, not stripped
+$ ldd ./keeplocal
+	statically linked
+$ ./keeplocal --version
+keeplocal 0.1.0
+
+The previous x86_64-unknown-linux-gnu artifact was removed from the release: it required GLIBC_2.39 and refused to start on this host.
+The musl build is static-pie and runs here, so it does not depend on the host glibc.
