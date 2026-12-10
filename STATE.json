@@ -1,8 +1,10 @@
 {
   "schema_version": 3,
   "project_index": 2,
-  "phase": "BUILD",
-  "day_in_project": 1,
-  "completed": ["keeplocal"],
+  "phase": "HARDEN",
+  "day_in_project": 2,
+  "completed": [
+    "keeplocal"
+  ],
   "blocked": false
 }
