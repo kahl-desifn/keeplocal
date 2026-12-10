@@ -1,0 +1,8 @@
+Vendor: Bosch Power Tools
+Receipt
+Order 88231-A
+Date: 2026-01-31
+Item: GSB 18V-55 cordless drill, 2 batteries
+Total: USD 249.00
+Warranty: 24 months
+Thank you for your purchase.

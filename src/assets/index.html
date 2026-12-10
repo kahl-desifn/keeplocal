@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keeplocal</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 60rem; padding: 2rem 1rem; }
+  h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+  p.lede { margin: 0 0 1.5rem; opacity: .7; }
+  form { display: flex; gap: .5rem; margin-bottom: 1rem; }
+  input[type=search] { flex: 1; padding: .5rem .75rem; font: inherit; }
+  button { padding: .5rem .9rem; font: inherit; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid #8883; }
+  th { font-weight: 600; opacity: .8; }
+  .muted { opacity: .6; }
+</style>
+</head>
+<body>
+<h1>keeplocal</h1>
+<p class="lede">Your documents and warranties, indexed on this machine only.</p>
+
+<form id="search">
+  <input type="search" id="q" placeholder="Search receipts, invoices, warranties...">
+  <button type="submit">Search</button>
+  <a href="/api/warranties.ics"><button type="button">Warranties .ics</button></a>
+</form>
+
+<table>
+  <thead><tr><th>Title</th><th>Kind</th><th>Vendor</th><th>Total</th><th>Warranty ends</th></tr></thead>
+  <tbody id="rows"><tr><td colspan="5" class="muted">Loading...</td></tr></tbody>
+</table>
+<p class="muted"><span id="count">0</span> documents</p>
+
+<script>
+const rows = document.getElementById('rows');
+const count = document.getElementById('count');
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function render(items) {
+  count.textContent = items.length;
+  if (!items.length) { rows.innerHTML = '<tr><td colspan="5" class="muted">Nothing filed yet. Import files with keeplocal import.</td></tr>'; return; }
+  rows.innerHTML = items.map((d) => `<tr><td>${esc(d.title)}</td><td>${esc(d.kind)}</td><td>${esc(d.vendor ?? '')}</td><td>${esc(d.total ?? '')}</td><td>${esc(d.warranty ? d.warranty.expires_on : '')}</td></tr>`).join('');
+}
+async function load(url) {
+  const res = await fetch(url);
+  if (!res.ok) { rows.innerHTML = '<tr><td colspan="5">Request failed</td></tr>'; return; }
+  const data = await res.json();
+  render(data.documents ?? (data.hits ?? []).map((h) => h.document));
+}
+document.getElementById('search').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = document.getElementById('q').value.trim();
+  load(q ? `/api/search?q=${encodeURIComponent(q)}` : '/api/docs');
+});
+load('/api/docs');
+</script>
+</body>
+</html>

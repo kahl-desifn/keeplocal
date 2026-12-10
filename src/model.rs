@@ -104,7 +104,15 @@ pub struct Document {
     pub path: String,
     pub purchased_on: Option<NaiveDate>,
     pub vendor: Option<String>,
+    pub total: Option<String>,
     pub warranty: Option<Warranty>,
+}
+
+impl Document {
+    /// Warranty expiry as an ISO date string, when one is known.
+    pub fn warranty_expires(&self) -> Option<NaiveDate> {
+        self.warranty.as_ref().map(|w| w.expires_on)
+    }
 }
 
 #[cfg(test)]

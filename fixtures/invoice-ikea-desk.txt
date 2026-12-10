@@ -1,0 +1,8 @@
+IKEA
+Invoice
+Invoice number: 5512-2026
+Date: 2026-03-14
+Seller: IKEA Egypt
+Item: BEKANT desk, 160x80
+Grand total: EGP 12,450.00
+Warranty: 10 years
