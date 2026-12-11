@@ -1,11 +1,12 @@
 {
   "schema_version": 3,
-  "project_index": 3,
-  "phase": "SHIP",
-  "day_in_project": 2,
+  "project_index": 4,
+  "phase": "BUILD",
+  "day_in_project": 1,
   "completed": [
     "keeplocal",
-    "slopguard"
+    "slopguard",
+    "envshield"
   ],
   "blocked": false
 }
