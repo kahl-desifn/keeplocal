@@ -1,8 +1,8 @@
 {
   "schema_version": 3,
   "project_index": 4,
-  "phase": "BUILD",
-  "day_in_project": 1,
+  "phase": "HARDEN",
+  "day_in_project": 2,
   "completed": [
     "keeplocal",
     "slopguard",
