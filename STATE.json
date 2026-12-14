@@ -1,8 +1,8 @@
 {
   "schema_version": 3,
   "project_index": 4,
-  "phase": "HARDEN",
-  "day_in_project": 3,
+  "phase": "SHIP",
+  "day_in_project": 4,
   "completed": [
     "keeplocal",
     "slopguard",
