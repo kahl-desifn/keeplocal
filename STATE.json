@@ -1,13 +1,14 @@
 {
   "schema_version": 3,
-  "project_index": 5,
-  "phase": "HARDEN",
-  "day_in_project": 2,
+  "project_index": 6,
+  "phase": "BUILD",
+  "day_in_project": 1,
   "completed": [
     "keeplocal",
     "slopguard",
     "envshield",
-    "rtlpdf"
+    "rtlpdf",
+    "diffbench"
   ],
   "blocked": false
 }
