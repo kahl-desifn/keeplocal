@@ -1,14 +1,15 @@
 {
   "schema_version": 3,
-  "project_index": 6,
-  "phase": "HARDEN",
-  "day_in_project": 2,
+  "project_index": 7,
+  "phase": "BUILD",
+  "day_in_project": 1,
   "completed": [
     "keeplocal",
     "slopguard",
     "envshield",
     "rtlpdf",
-    "diffbench"
+    "diffbench",
+    "lanbeam"
   ],
   "blocked": false
 }
