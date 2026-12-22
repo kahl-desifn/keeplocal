@@ -1,8 +1,8 @@
 {
   "schema_version": 3,
-  "project_index": 10,
-  "phase": "HARDEN",
-  "day_in_project": 2,
+  "project_index": 11,
+  "phase": "BUILD",
+  "day_in_project": 1,
   "completed": [
     "keeplocal",
     "slopguard",
@@ -12,7 +12,8 @@
     "lanbeam",
     "sqlsnap",
     "logpulse",
-    "mocksmith"
+    "mocksmith",
+    "dotvault"
   ],
   "blocked": false
 }
