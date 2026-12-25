@@ -1,8 +1,8 @@
 {
   "schema_version": 3,
-  "project_index": 13,
-  "phase": "HARDEN",
-  "day_in_project": 2,
+  "project_index": 14,
+  "phase": "BUILD",
+  "day_in_project": 1,
   "completed": [
     "keeplocal",
     "slopguard",
@@ -15,7 +15,8 @@
     "mocksmith",
     "dotvault",
     "cronwatch",
-    "imgslim"
+    "imgslim",
+    "portwarden"
   ],
   "blocked": false
 }
