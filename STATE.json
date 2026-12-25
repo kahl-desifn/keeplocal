@@ -2,7 +2,7 @@
   "schema_version": 3,
   "project_index": 14,
   "phase": "BUILD",
-  "day_in_project": 1,
+  "day_in_project": 2,
   "completed": [
     "keeplocal",
     "slopguard",
