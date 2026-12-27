@@ -1,8 +1,8 @@
 {
   "schema_version": 3,
-  "project_index": 15,
-  "phase": "BUILD",
-  "day_in_project": 2,
+  "project_index": 16,
+  "phase": "DONE",
+  "day_in_project": 1,
   "completed": [
     "keeplocal",
     "slopguard",
@@ -17,7 +17,8 @@
     "cronwatch",
     "imgslim",
     "portwarden",
-    "docsearch-rs"
+    "docsearch-rs",
+    "gitpulse"
   ],
   "blocked": false
 }
